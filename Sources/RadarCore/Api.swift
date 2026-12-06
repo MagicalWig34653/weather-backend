@@ -215,6 +215,31 @@ public final class Api: Sendable {
         await push.handle(method: method, path: path, secret: secret, body: body) ?? Self.notFound
     }
 
+    /// Alert endpoint for an external uptime check (not for the container healthcheck: a dead source must not restart the service).
+    /// 200 `ok` when every enabled layer has published data that is at most `max(6 h, 2 x publish cadence)` old; otherwise 503 with
+    /// one line per layer: `stale <id> <minutes>` or `no_data <id>`. Internal temperature layers count individually, so a dead
+    /// ICON-D2 layer is not hidden by the WMS fallback of the public `temperature` alias. Ids and minutes only.
+    public static let sourceStaleFloorSeconds: TimeInterval = 6 * 3600
+
+    func sourcesHealth() async throws -> ApiResponse {
+        let config = self.config, now = clock()
+        var lines: [String] = []
+        func check(_ id: String, latest: PublishedRun?, cadence: Int) {
+            guard let latest else { lines.append("no_data \(id)"); return }
+            let age = now.timeIntervalSince(latest.publishedAt)
+            if age > max(Self.sourceStaleFloorSeconds, 2 * Double(cadence)) { lines.append("stale \(id) \(Int(age / 60))") }
+        }
+        check("radar", latest: try await repo.latestPublished(), cadence: 300)
+        for id in LayerCatalog.order where config.layers.contains(id) {
+            guard let spec = LayerCatalog.specs[id] else { continue }
+            if let variant = spec.tempVariant, !TempResolver.ingestAllowed(variant: variant, config: config) { continue }
+            check(id, latest: try await repo.layerLatestPublished(layer: id), cadence: spec.publishCadenceSeconds(config))
+        }
+        let ok = lines.isEmpty
+        return ApiResponse(status: ok ? 200 : 503, headers: [("Content-Type", "text/plain; charset=utf-8"), ("Cache-Control", "no-store")],
+                           body: Array((ok ? "ok\n" : lines.joined(separator: "\n") + "\n").utf8))
+    }
+
     /// Data-sparing diagnosis for operators: which layers are enabled, whether each has published data, push on/off.
     /// No secrets, no per-user data; helps to tell "layer not enabled" from "no data yet" (both answer 404 on the layer routes).
     func status() async throws -> ApiResponse {
@@ -269,6 +294,7 @@ public final class Api: Sendable {
                 ? ApiResponse(status: 200, headers: [("Cache-Control", "no-store")], body: Array("ok\n".utf8))
                 : ApiResponse(status: 503, headers: [], body: Array("stale\n".utf8))
         }
+        if path == "/healthz/sources" { return try await sourcesHealth() }
         if path == "/v1/status" { return try await status() }
         if path == "/v1/warnings/active" {
             guard config.warn.ingestEnabled else { return WarnApi.error(404, "not_found") }
