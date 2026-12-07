@@ -19,7 +19,9 @@ private func newLayoutServer() throws -> Fetch {
     return { url in
         let run = "r/2026-12-07T03%3A00/s/"
         if url == "\(layout)/T_2M/\(run)" {
-            return Array((0...48).map { "<a href=\"\(String(format: "PT%03dH00M.grib2", $0))\">f</a>\n" }.joined().utf8)
+            var html = ""
+            for hour in 0...48 { html += "<a href=\"" + String(format: "PT%03dH00M.grib2", hour) + "\">f</a>\n" }
+            return Array(html.utf8)
         }
         if url == "\(layout)/CLAT/\(run)PT000H00M.grib2" { return clat }
         if url == "\(layout)/CLON/\(run)PT000H00M.grib2" { return clon }

@@ -9,7 +9,12 @@ private func sample(_ name: String) throws -> [UInt8] {
 @Suite("GRIB2 decoder")
 struct GribDecoderTests {
     private func values() -> [Float?] {
-        (0..<100).map { $0 == 5 || $0 == 11 ? nil : Float(270) + Float($0) * 0.5 }
+        var out: [Float?] = []
+        for i in 0..<100 {
+            let value: Float = 270 + Float(i) * 0.5
+            out.append(i == 5 || i == 11 ? nil : value)
+        }
+        return out
     }
 
     @Test func decodesBitmapValuesAndHeader() throws {
@@ -74,7 +79,10 @@ struct GribDecoderTests {
         #expect(t.referenceTime == TimeUtil.fromID("20261207T0300Z"))
         let valid = t.values.filter { !$0.isNaN }
         #expect(valid.count == 525_072 && abs(valid.min()! - 260.6223) < 0.001 && abs(valid.max()! - 287.6799) < 0.001)
-        #expect(abs(valid.reduce(0.0) { $0 + Double($1) } / Double(valid.count) - 274.7266) < 0.001)
+        var sum: Double = 0
+        for value in valid { sum += Double(value) }
+        let mean: Double = sum / Double(valid.count)
+        #expect(abs(mean - 274.7266) < 0.001)
         #expect(t.values[0].isNaN && t.values[1000].isNaN)
         #expect(abs(t.values[100_000] - 282.5768) < 0.001 && abs(t.values[300_000] - 268.5300) < 0.001 && abs(t.values[541_999] - 265.1932) < 0.001)
 
@@ -97,7 +105,8 @@ struct GribDecoderTests {
             let py = Float(43.18 + Double(j) * 0.02), px = Float(-3.94 + Double(i) * 0.02), k = Float(cos(y * .pi / 180))
             var best = 0, distance = Float.infinity
             for c in 0..<lat.count {
-                let d = (lat[c] - py) * (lat[c] - py) + (lon[c] - px) * k * (lon[c] - px) * k
+                let dy: Float = lat[c] - py, dx: Float = (lon[c] - px) * k
+                let d: Float = dy * dy + dx * dx
                 if d < distance { distance = d; best = c }
             }
             #expect(abs(field.values[j * 1215 + i] - t.values[best]) < 1.5, "\(y) \(x): \(field.values[j * 1215 + i]) vs \(t.values[best])")
