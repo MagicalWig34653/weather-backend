@@ -2,6 +2,13 @@
 
 Stand: 1. November 2026. Identität: ShowerNow / `de.linolaske.showernow`, Team `J2DU2P47XW` (endgültig). App-/TestFlight-Stand: [Apple-Arbeitsstatus](https://github.com/MagicalWig34653/weather-apple/blob/main/docs/status.md). Die Abschnitte ab „Auftrag und Freigabe“ sind chronologische Checkpoints (älter = weiter oben); dieser Kopf gilt zuerst.
 
+## Stand 6. Dezember 2026: Quellen veraltet (Branch `k6/quellen-veraltet`, Todolino CF05DFA9)
+
+- Ursache D2 (belegt am 6.12. gegen die DWD-Quelle, nicht am Server): `opendata.dwd.de/weather/nwp/icon-d2/grib/...` liefert 404. Die DWD hat ICON-D2 nach `/weather/nwp/v1/m/icon-d2/p/<PARAM>/r/<Lauf>/s/PT0hhH00M.grib2` verlegt: Parameter gross (T_2M), Laeufe alle 3 h, unkomprimiert, aber nur das native Dreiecksgitter (GRIB Gitter 3.101, 542040 Zellen) mit CCSDS-Packung (5.42). `Icon2DIngestor`/`GribDecoder` erwarten bz2, Gitter 3.0 und Packung 5.0. Folge: `temperature_d2`, `dewpoint_d2`, `humidity_d2` seit dem Wegfall ohne Lauf (Betrieb: nur "Ausgefallen"); `temperature` faellt auf WMS zurueck, `dewpoint`/`humidity` haben keinen Fallback.
+- WMS (`Luftdruck`, `temperature_wms`): Quelle antwortet (6.12. 20 Uhr UTC: Referenzzeit 12:00 abrufbar, 18:00 noch nicht). "Ausgefallen" = `ingest_run :missed` (Lauf der Quelle noch nicht angeboten, wird je Tick gezaehlt), "Fehler" = Tick mit Ausnahme.
+- Neu: `GET /healthz/sources` (503 mit `stale <id> <min>` / `no_data <id>`, wenn eine aktivierte Ebene aelter als max(6 h, 2 x Takt) ist oder nie Daten hatte; interne Temperatur-Ebenen einzeln). Fuer einen externen Uptime-Check, nicht fuer den Container-Healthcheck. Test `SourceHealthTests` (zuerst rot).
+- Offen: Umstellung des D2-Ingest auf das neue Layout (CCSDS-Decoder, Dreiecksgitter auf Mercator abbilden, Gitterdateien CLAT/CLON).
+
 ## Stand 21. November 2026: swift-nio-ssl 2.37.5 auf 2.37.6 (BoringSSL-Lizenz), Branch `fix/swift-nio-ssl-2-37-6`
 
 - **Anlass:** swift-nio-ssl 2.37.5 bündelt BoringSSL 817ab07e, dessen Quelldateien (323 in `CNIOBoringSSL`) unter der Altlizenz „OpenSSL license“ stehen (plus ISC-Dateien); ab 2.37.6 (BoringSSL 8eb25be6) tragen 534 Dateien den Apache-2.0-Kopf, der „OpenSSL license“-Satz kommt nicht mehr vor, ISC ebenfalls nicht. swift-crypto 3.15.1 (CCryptoBoringSSL 0226f304) war schon Apache-2.0 (491 Dateien, 0 mit OpenSSL-license-Kopf).
