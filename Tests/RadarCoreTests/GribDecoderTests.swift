@@ -2,110 +2,114 @@ import Foundation
 import Testing
 @testable import RadarCore
 
-private let tiny = GribGrid(ni: 4, nj: 3, dLat: 0.02, dLon: 0.02)
+private func sample(_ name: String) throws -> [UInt8] {
+    [UInt8](try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/grib/icon-d2-20261207T0300Z-\(name).grib2")))
+}
 
 @Suite("GRIB2 decoder")
 struct GribDecoderTests {
     private func values() -> [Float?] {
-        var out: [Float?] = []
-        for i in 0..<12 { out.append(i == 5 || i == 11 ? nil : Float(270) + Float(i) * 0.5) }
-        return out
+        (0..<100).map { $0 == 5 || $0 == 11 ? nil : Float(270) + Float($0) * 0.5 }
     }
 
     @Test func decodesBitmapValuesAndHeader() throws {
-        let field = try GribDecoder.decode(GribBuilder().build(values()), expecting: tiny)
-        #expect(field.ni == 4 && field.nj == 3 && field.scanMode == 64)
-        #expect(abs(field.lat1 - 50) < 1e-9 && abs(field.lon1 - 8) < 1e-9 && abs(field.dLat - 0.02) < 1e-9)
-        #expect(field.referenceTime == TimeUtil.fromID("20261108T0600Z") && field.forecastMinutes == 720)
-        #expect(field.category == 0 && field.number == 0)
-        #expect(field.validCount == 10)
+        let m = try GribDecoder.decode(GribBuilder().build(values()))
+        #expect(m.gridUUID == [UInt8](repeating: 7, count: 16) && m.values.count == 100)
+        #expect(m.referenceTime == TimeUtil.fromID("20261108T0600Z") && m.forecastMinutes == 720 && m.category == 0 && m.number == 0)
         for (i, v) in values().enumerated() {
-            if let v { #expect(abs(field.values[i] - v) < 0.01) } else { #expect(field.values[i].isNaN) }
+            if let v { #expect(abs(m.values[i] - v) < 0.01) } else { #expect(m.values[i].isNaN) }
         }
-    }
-
-    @Test func westernLongitudeIsNormalised() throws {
-        var b = GribBuilder(); b.lon1 = -3.94
-        let field = try GribDecoder.decode(b.build(values()), expecting: tiny)
-        #expect(abs(field.lon1 + 3.94) < 1e-6)
     }
 
     @Test func forecastTimeInHoursAndScaleFactors() throws {
         var b = GribBuilder(); b.unit = 1; b.forecast = 5; b.d = 1; b.e = -4
-        let field = try GribDecoder.decode(b.build((0..<12).map { Float(27 + $0) }), expecting: tiny)
-        #expect(field.forecastMinutes == 300)
-        #expect(abs(field.values[3] - 30) < 0.1 && abs(field.values[11] - 38) < 0.1)
+        let m = try GribDecoder.decode(b.build((0..<12).map { Float(27 + $0) }))
+        #expect(m.forecastMinutes == 300)
+        #expect(abs(m.values[3] - 30) < 0.1 && abs(m.values[11] - 38) < 0.1)
     }
 
-    @Test func withoutBitmapAllCellsCount() throws {
-        var b = GribBuilder(); b.useBitmap = false
-        let field = try GribDecoder.decode(b.build((0..<12).map { Float(280 + $0) }), expecting: tiny)
-        #expect(field.validCount == 12 && abs(field.values[11] - 291) < 0.01)
-    }
-
-    @Test func otherBitWidths() throws {
-        for bits in [8, 12, 24] {
-            var b = GribBuilder(); b.bits = bits; b.e = bits == 8 ? 0 : -3
+    @Test func withoutBitmapAndOtherBitWidths() throws {
+        for bits in [8, 12, 16, 24] {
+            var b = GribBuilder(); b.bits = bits; b.e = bits == 8 ? 0 : -3; b.useBitmap = bits != 16
             let step: Float = bits == 8 ? 10 : 1.5
             let source: [Float?] = (0..<12).map { Float($0) * step }
-            let field = try GribDecoder.decode(b.build(source), expecting: tiny)
-            for i in 0..<12 { #expect(abs(field.values[i] - source[i]!) < 0.2) }
+            let m = try GribDecoder.decode(b.build(source))
+            for i in 0..<12 { #expect(abs(m.values[i] - source[i]!) < 0.2, "bits \(bits), value \(i)") }
         }
     }
 
-    @Test func rejectsUnknownTemplatesAndGrids() {
-        var b = GribBuilder(); b.packingTemplate = 42
-        #expect(throws: GribError.unsupported("packing template 5.42")) { try GribDecoder.decode(b.build(values()), expecting: tiny) }
-        b = GribBuilder(); b.gridTemplate = 101
-        #expect(throws: GribError.unsupported("grid template 3.101")) { try GribDecoder.decode(b.build(values()), expecting: tiny) }
-        #expect(throws: GribError.unsupported("grid 4 x 3")) { try GribDecoder.decode(GribBuilder().build(values())) }  // default: ICON-D2 grid
-        b = GribBuilder(); b.scan = 0
-        #expect(throws: GribError.unsupported("scan mode 0")) { try GribDecoder.decode(b.build(values()), expecting: tiny) }
-        b = GribBuilder(); b.dLon = 0.0625
-        #expect(throws: GribError.self) { try GribDecoder.decode(b.build(values()), expecting: tiny) }
+    @Test func rejectsTheOldLayoutAndUnknownTemplates() {
+        var b = GribBuilder(); b.gridTemplate = 0
+        #expect(throws: GribError.unsupported("grid template 3.0")) { try GribDecoder.decode(b.build(values())) }
+        b = GribBuilder(); b.packingTemplate = 0
+        #expect(throws: GribError.unsupported("packing template 5.0")) { try GribDecoder.decode(b.build(values())) }
         b = GribBuilder(); b.unit = 11
-        #expect(throws: GribError.self) { try GribDecoder.decode(b.build(values()), expecting: tiny) }
+        #expect(throws: GribError.unsupported("forecast time unit 11")) { try GribDecoder.decode(b.build(values())) }
     }
 
-    @Test func rejectsTruncatedAndForeignData() {
+    @Test func rejectsTruncatedAndForeignData() throws {
         var b = GribBuilder(); b.truncate = 30
-        #expect(throws: GribError.self) { try GribDecoder.decode(b.build(values()), expecting: tiny) }
+        #expect(throws: GribError.self) { try GribDecoder.decode(b.build(values())) }
         let whole = GribBuilder().build(values())
         for cut in [0, 3, 16, 40, whole.count / 2] {
-            #expect(throws: GribError.self) { try GribDecoder.decode(Array(whole.prefix(cut)), expecting: tiny) }
+            #expect(throws: GribError.self) { try GribDecoder.decode(Array(whole.prefix(cut))) }
         }
-        #expect(throws: GribError.self) { try GribDecoder.decode(Array("<html>404 not found</html>".utf8), expecting: tiny) }
+        #expect(throws: GribError.self) { try GribDecoder.decode(Array("<html>404 not found</html>".utf8)) }
         var edition1 = whole; edition1[7] = 1
-        #expect(throws: GribError.unsupported("GRIB edition 1")) { try GribDecoder.decode(edition1, expecting: tiny) }
+        #expect(throws: GribError.unsupported("GRIB edition 1")) { try GribDecoder.decode(edition1) }
+        // a CCSDS stream that ends early: message length and section 7 length are consistent, the packed data is not
+        let real = try sample("T_2M-PT000H00M")
+        var pos = 16
+        while real[pos + 4] != 7 { pos += real[pos..<pos + 4].reduce(0) { $0 << 8 | Int($1) } }
+        var short = Array(real[0..<pos + 1005]) + Array("7777".utf8)
+        for i in 0..<4 { short[pos + i] = UInt8(truncatingIfNeeded: 1005 >> (8 * (3 - i))) }
+        for i in 0..<8 { short[8 + i] = UInt8(truncatingIfNeeded: short.count >> (8 * (7 - i))) }
+        #expect(throws: GribError.self) { try GribDecoder.decode(short) }
     }
 
-    /// `Fixtures/grib/icon-d2-t2m-crop-12x8.grib2` is a 12 x 8 window cut out of a real DWD file (t_2m, run 2026-11-08 06 UTC, +12 h,
-    /// columns 176..187, rows 0..7 at the southern edge, so the bitmap has holes) with tools/make_grib_fixture.py; real header layout
-    /// and packing constants. Expected values come from an independent Python decode of the full original file.
-    @Test func realCutOutFixture() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/grib/icon-d2-t2m-crop-12x8.grib2")
-        let field = try GribDecoder.decode([UInt8](try Data(contentsOf: url)), expecting: GribGrid(ni: 12, nj: 8, dLat: 0.02, dLon: 0.02))
-        #expect(field.referenceTime == TimeUtil.fromID("20261108T0600Z") && field.forecastMinutes == 720 && field.category == 0 && field.number == 0)
-        #expect(abs(field.lat1 - 43.18) < 1e-6 && abs(field.lon1 - (-3.94 + 176 * 0.02)) < 1e-6)
-        #expect(field.validCount == 68)
-        let holes: Set<Int> = [0, 1, 2, 3, 4, 12, 13, 14, 15, 16, 24, 25, 26, 27, 36, 37, 38, 39, 48, 49, 50, 60, 61, 72, 73, 84, 85, 86]
-        for i in 0..<96 { #expect(field.values[i].isNaN == holes.contains(i), "cell \(i)") }
-        #expect(abs(field.values[5] - 287.126) < 0.001 && abs(field.values[8] - 285.987) < 0.001 && abs(field.values[17] - 287.447) < 0.001)
+    /// The real DWD files (run 2026-12-07 03 UTC, hour 0). Expected numbers come from an independent decode with ecCodes (python).
+    @Test func realDwdFilesMatchEcCodes() throws {
+        let t = try GribDecoder.decode(try sample("T_2M-PT000H00M"))
+        #expect(t.values.count == 542_040 && t.category == 0 && t.number == 0 && t.forecastMinutes == 0)
+        #expect(t.referenceTime == TimeUtil.fromID("20261207T0300Z"))
+        let valid = t.values.filter { !$0.isNaN }
+        #expect(valid.count == 525_072 && abs(valid.min()! - 260.6223) < 0.001 && abs(valid.max()! - 287.6799) < 0.001)
+        #expect(abs(valid.reduce(0.0) { $0 + Double($1) } / Double(valid.count) - 274.7266) < 0.001)
+        #expect(t.values[0].isNaN && t.values[1000].isNaN)
+        #expect(abs(t.values[100_000] - 282.5768) < 0.001 && abs(t.values[300_000] - 268.5300) < 0.001 && abs(t.values[541_999] - 265.1932) < 0.001)
+
+        let lat = try GribDecoder.decode(try sample("CLAT")), lon = try GribDecoder.decode(try sample("CLON"))
+        #expect(lat.gridUUID == t.gridUUID && lon.gridUUID == t.gridUUID && lat.values.count == 542_040 && lon.values.count == 542_040)
+        #expect(abs(lat.values[100_000] - 55.7259) < 0.001 && abs(lon.values[100_000] + 0.0777) < 0.001)
+        #expect(abs(lat.values[300_000] - 48.3548) < 0.001 && abs(lon.values[300_000] - 12.9453) < 0.001)
     }
 
-    /// Real downloaded files (not checked in, ~1.6 MB each): ICON_D2_SAMPLE = directory with the unpacked `.grib2` files.
-    @Test func realFileMatchesReferenceRange() throws {
-        guard let dir = ProcessInfo.processInfo.environment["ICON_D2_SAMPLE"] else { return }
-        let ref: [(String, Float, Float, Int)] = [  // file part, min, max, forecast minutes (values from the independent Python decode, 8 Nov 2026)
-            ("012_2d_t_2m", 259.895, 289.947, 720), ("012_2d_td_2m", 249.546, 288.435, 720), ("012_2d_relhum_2m", 29.431, 100.001, 720),
-            ("000_2d_t_2m", 260.353, 289.252, 0), ("048_2d_t_2m", 267.224, 292.571, 2880)]
-        for (part, lo, hi, minutes) in ref {
-            let bytes = try [UInt8](Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent("icon-d2_germany_regular-lat-lon_single-level_2026110806_\(part).grib2")))
-            let f = try GribDecoder.decode(bytes)
-            let valid = f.values.filter { !$0.isNaN }
-            #expect(f.validCount == 754_862 && f.values.count == 906_390 && f.forecastMinutes == minutes)
-            #expect(abs(valid.min()! - lo) < 0.002 && abs(valid.max()! - hi) < 0.002, "\(part)")
-            #expect(abs(f.lat1 - 43.18) < 1e-6 && abs(f.lon1 + 3.94) < 1e-6)
+    /// Resampling of the real field onto the 0.02 degree grid: coverage like the former regular-lat-lon product (754 862 of 906 390
+    /// points) and every covered point close to the value of the nearest cell, found here by brute force.
+    @Test func realFieldLandsOnTheRegularGrid() throws {
+        let t = try GribDecoder.decode(try sample("T_2M-PT000H00M"))
+        let lat = try GribDecoder.decode(try sample("CLAT")).values, lon = try GribDecoder.decode(try sample("CLON")).values
+        let field = try IconLookup(latitudes: lat, longitudes: lon, target: .iconD2).resample(t)
+        #expect(field.values.count == 906_390 && field.validCount > 720_000 && field.validCount < 790_000, "\(field.validCount)")
+        // Hamburg, Frankfurt, Munich, Zugspitze
+        for (y, x) in [(53.55, 9.99), (50.11, 8.68), (48.14, 11.58), (47.42, 10.98)] {
+            let j = Int(((y - 43.18) / 0.02).rounded()), i = Int(((x + 3.94) / 0.02).rounded())
+            let py = Float(43.18 + Double(j) * 0.02), px = Float(-3.94 + Double(i) * 0.02), k = Float(cos(y * .pi / 180))
+            var best = 0, distance = Float.infinity
+            for c in 0..<lat.count {
+                let d = (lat[c] - py) * (lat[c] - py) + (lon[c] - px) * k * (lon[c] - px) * k
+                if d < distance { distance = d; best = c }
+            }
+            #expect(abs(field.values[j * 1215 + i] - t.values[best]) < 1.5, "\(y) \(x): \(field.values[j * 1215 + i]) vs \(t.values[best])")
         }
+        // corners of the target lie outside the rotated model domain
+        #expect(field.values[0].isNaN && field.values[906_389].isNaN)
+    }
+
+    @Test func lookupRejectsWrongSizesAndNonDegrees() throws {
+        #expect(throws: GribError.self) { try IconLookup(latitudes: [50], longitudes: [10, 11], target: d2TinyTarget) }
+        #expect(throws: GribError.self) { try IconLookup(latitudes: [5000], longitudes: [10], target: d2TinyTarget) }
+        let table = try IconLookup(latitudes: [50, 51], longitudes: [10, 10], target: d2TinyTarget)
+        #expect(throws: GribError.self) { try table.resample(try GribDecoder.decode(GribBuilder().build(values()))) }
     }
 }

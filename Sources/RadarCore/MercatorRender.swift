@@ -1,6 +1,6 @@
 import Foundation
 
-/// Projects a regular lat/lon GRIB field onto a Web-Mercator image (EPSG:3857, the extent of a layer) and colours it with a
+/// Projects a regular lat/lon field onto a Web-Mercator image (EPSG:3857, the extent of a layer) and colours it with a
 /// stepped `TempScale`. Cells without a value (bitmap holes, outside the model domain) stay transparent: no value instead of a wrong one.
 public enum MercatorRender {
     /// Checks that a decoded file is the expected variable with plausible values and enough valid cells; throws `ImageError.invalid`
@@ -26,14 +26,14 @@ public enum MercatorRender {
     public static func image(field: GribField, kind: TempKind, scale: TempScale, bbox: [Double], width: Int) -> RGBAImage {
         let height = RadarConstants.imageHeight(width: width, bbox: bbox)
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let ni = field.ni, nj = field.nj
-        // per column: grid x position; per row: grid y position (scan mode 64: row 0 = southernmost)
+        let grid = field.grid, ni = grid.ni, nj = grid.nj
+        // per column: grid x position; per row: grid y position (row 0 = southernmost)
         var colIndex = [Int32](repeating: 0, count: width), colFrac = [Float](repeating: 0, count: width)
         var colInside = [Bool](repeating: false, count: width)
         for x in 0..<width {
             let mx = bbox[0] + (Double(x) + 0.5) / Double(width) * (bbox[2] - bbox[0])
             let lon = mx / 6378137.0 * 180 / .pi
-            let fx = (lon - field.lon1) / field.dLon
+            let fx = (lon - grid.lon1) / grid.dLon
             colInside[x] = fx >= 0 && fx <= Double(ni - 1)
             if colInside[x] { let i = min(Int(fx), ni - 2); colIndex[x] = Int32(i); colFrac[x] = Float(fx - Double(i)) }
         }
@@ -44,7 +44,7 @@ public enum MercatorRender {
             for y in 0..<height {
                 let my = bbox[3] - (Double(y) + 0.5) / Double(height) * (bbox[3] - bbox[1])
                 let lat = RadarConstants.mercatorToWGS84(x: 0, y: my).lat
-                let fy = (lat - field.lat1) / field.dLat
+                let fy = (lat - grid.lat1) / grid.dLat
                 guard fy >= 0, fy <= Double(nj - 1) else { continue }
                 let j = min(Int(fy), nj - 2), ty = Float(fy - Double(j))
                 let row0 = j * ni, row1 = (j + 1) * ni

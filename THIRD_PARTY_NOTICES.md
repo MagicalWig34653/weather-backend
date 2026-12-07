@@ -7,6 +7,6 @@ Das Radar-Backend baut auf Swift-Paketen auf, die über SwiftPM eingebunden werd
 - **Runtime-Image:** Das Dockerfile erzeugt die Sammlung im Build-Stage aus den dort tatsächlich aufgelösten Checkouts und legt sie mit den beiden Markdown-Dateien nach `/licenses/` im Image (`/licenses/<paket>/…`, `/licenses/INDEX.txt`).
 - **Aktualisieren** (nach jeder Änderung an `Package.resolved`, nach `swift package resolve`):
   `sh tools/collect-third-party-licenses.sh .build/checkouts Package.resolved third-party-licenses`
-- **Nicht enthalten:** Systembibliotheken des Runtime-Images (Ubuntu-Pakete wie libwebp, libcurl, libxml2, zlib, libbz2) mit eigenen Lizenzen unter `/usr/share/doc/<paket>/copyright` im Image sowie die Swift-Laufzeit (statisch gelinkt, `--static-swift-stdlib`; Lizenz des Swift-Projekts) und der Dashboard-Build (npm-Pakete). Dafür liegt hier keine Sammlung vor.
+- **Nicht enthalten:** Systembibliotheken des Runtime-Images (Ubuntu-Pakete wie libwebp, libcurl, libxml2, zlib, libaec) mit eigenen Lizenzen unter `/usr/share/doc/<paket>/copyright` im Image sowie die Swift-Laufzeit (statisch gelinkt, `--static-swift-stdlib`; Lizenz des Swift-Projekts) und der Dashboard-Build (npm-Pakete). Dafür liegt hier keine Sammlung vor.
 
 Dies ist eine Zusammenstellung der vorhandenen Texte, keine rechtliche Würdigung.

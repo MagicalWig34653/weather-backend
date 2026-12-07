@@ -40,8 +40,10 @@ public final class LayerIngestor: Sendable {
     let sleep: @Sendable (Double) async -> Void
     let clock: @Sendable () -> Date
     let stats: any StatsSink
-    /// ICON-D2 layers only: the grid a GRIB file must have (tests use tiny grids).
-    let d2Grid: GribGrid
+    /// ICON-D2 layers only: the regular grid the triangular fields are resampled to (tests use coarse ones).
+    let d2Target: RegularGrid
+    /// ICON-D2 layers only: resampling tables, shared by the three layers (tests pass their own).
+    let d2Lookups: IconLookupCache
     /// Gate of the heavy conversions (process-wide by default; tests pass their own).
     let heavy: HeavyWork
     /// `radar_world` only: the source grid a NOAA file must have (tests use a coarse one).
@@ -49,17 +51,17 @@ public final class LayerIngestor: Sendable {
 
     public convenience init(spec: LayerSpec, config: Config, repo: any Repo, fetch: @escaping Fetch, owner: String,
                             sleep: @escaping @Sendable (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1e9)) },
-                            clock: @escaping @Sendable () -> Date = { Date() }, stats: any StatsSink = NoStatsSink(), d2Grid: GribGrid = .iconD2,
-                            heavy: HeavyWork = .shared, noaaGrid: RainRateGrid = .product) {
+                            clock: @escaping @Sendable () -> Date = { Date() }, stats: any StatsSink = NoStatsSink(), d2Target: RegularGrid = .iconD2,
+                            heavy: HeavyWork = .shared, noaaGrid: RainRateGrid = .product, d2Lookups: IconLookupCache = .shared) {
         self.init(spec: spec, configProvider: ConfigProvider(config), repo: repo, fetch: fetch, owner: owner, sleep: sleep, clock: clock, stats: stats,
-                  d2Grid: d2Grid, heavy: heavy, noaaGrid: noaaGrid)
+                  d2Target: d2Target, heavy: heavy, noaaGrid: noaaGrid, d2Lookups: d2Lookups)
     }
 
     public init(spec: LayerSpec, configProvider: ConfigProvider, repo: any Repo, fetch: @escaping Fetch, owner: String,
                 sleep: @escaping @Sendable (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1e9)) },
-                clock: @escaping @Sendable () -> Date = { Date() }, stats: any StatsSink = NoStatsSink(), d2Grid: GribGrid = .iconD2,
-                heavy: HeavyWork = .shared, noaaGrid: RainRateGrid = .product) {
-        self.d2Grid = d2Grid; self.heavy = heavy; self.noaaGrid = noaaGrid
+                clock: @escaping @Sendable () -> Date = { Date() }, stats: any StatsSink = NoStatsSink(), d2Target: RegularGrid = .iconD2,
+                heavy: HeavyWork = .shared, noaaGrid: RainRateGrid = .product, d2Lookups: IconLookupCache = .shared) {
+        self.d2Target = d2Target; self.heavy = heavy; self.noaaGrid = noaaGrid; self.d2Lookups = d2Lookups
         self.spec = spec; self.configProvider = configProvider; self.repo = repo; self.fetch = fetch; self.owner = owner
         self.sleep = sleep; self.clock = clock; self.stats = stats
     }
