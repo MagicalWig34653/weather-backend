@@ -6,8 +6,7 @@ import Testing
 private func field(_ edit: (inout [Float]) -> Void = { _ in }) -> GribField {
     var values = [Float](repeating: 280, count: 20)
     edit(&values)
-    return GribField(ni: 5, nj: 4, lat1: 50, lon1: 10, dLat: 1, dLon: 1, scanMode: 64, referenceTime: Date(timeIntervalSince1970: 0),
-                     forecastMinutes: 0, category: 0, number: 0, values: values)
+    return GribField(grid: d2TinyTarget, category: 0, number: 0, values: values)
 }
 
 /// Mercator extent of lon 10..14 / lat 50..53 (the grid) widened by one degree each side.
@@ -63,8 +62,7 @@ struct MercatorRenderTests {
 
     @Test func humidityAndDewpointUseTheirScales() {
         let rh = TempScale.load(id: "rh-d2-v1")!
-        let f = GribField(ni: 2, nj: 2, lat1: 50, lon1: 10, dLat: 1, dLon: 1, scanMode: 64, referenceTime: Date(), forecastMinutes: 0,
-                          category: 1, number: 1, values: [42, 42, 42, 42])
+        let f = GribField(grid: RegularGrid(ni: 2, nj: 2, lat1: 50, lon1: 10, dLat: 1, dLon: 1), category: 1, number: 1, values: [42, 42, 42, 42])
         let image = MercatorRender.image(field: f, kind: .relhumPercent, scale: rh, bbox: box(10.2, 50.2, 10.8, 50.8), width: 40)
         let c = rh.rgb(band: 8)   // 40 to 45 %
         #expect(pixel(image, 20, image.height / 2) == [c.0, c.1, c.2, 255])

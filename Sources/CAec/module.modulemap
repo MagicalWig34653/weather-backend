@@ -1,0 +1,5 @@
+module CAec [system] {
+    header "shim.h"
+    link "aec"
+    export *
+}

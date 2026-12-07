@@ -2,6 +2,15 @@
 
 Stand: 1. November 2026. Identität: ShowerNow / `de.linolaske.showernow`, Team `J2DU2P47XW` (endgültig). App-/TestFlight-Stand: [Apple-Arbeitsstatus](https://github.com/MagicalWig34653/weather-apple/blob/main/docs/status.md). Die Abschnitte ab „Auftrag und Freigabe“ sind chronologische Checkpoints (älter = weiter oben); dieser Kopf gilt zuerst.
 
+## Stand 7. Dezember 2026: ICON-D2-Decoder für das neue DWD-Layout (Branch `k7/d2-decoder`, Todolino BF92330C)
+
+- **Umgesetzt:** `GribDecoder` liest Gitter 3.101 mit CCSDS (5.42, libaec); `IconGrid.swift` bildet die Zellen über `CLAT`/`CLON` auf das bisherige 0,02°-Raster ab; neue URLs/Listings in `Icon2DIngestor`. bz2 und der regular-lat-lon-Weg sind entfernt. `libaec` in Dockerfile, CI und README; CI baut auf PRs das Image für amd64 und arm64 ohne Push. Entscheidung: `docs/decisions.md` (7.12.).
+- **Geprüft (7.12., Mac):** Test mit echten DWD-Dateien (`Fixtures/grib/`, Lauf 7.12. 03 UTC) zuerst rot am alten Code, dann grün; Werte gegen eine unabhängige ecCodes-Dekodierung. `swift test --no-parallel` mit Wegwerf-MariaDB 12.3 in zwei Läufen (`--skip History`: 726 Tests; `--filter History|Icon2DRealDwd`: 37 Tests) grün.
+- **Echter Durchlauf (7.12., Image `linux/arm64` aus diesem Branch, Wegwerf-MariaDB, echter DWD):** Lauf 06 UTC, `temperature_d2`/`dewpoint_d2`/`humidity_d2` je 49 Slots etwa 2,5 min nach dem Start veröffentlicht, `/healthz/sources` HTTP 200 `ok` (auch `temperature_wms` und `pressure`), Manifeste `source=icon_d2`, Kacheln 53 bis 70 KB per HTTP abgerufen und angesehen (Relief und Küsten an der richtigen Stelle). Speicherspitze des ganzen Dienstes 140 MB (cgroup).
+- **CI (PR #9):** Image-Build amd64 und arm64 (ohne Push) grün; erster Swift-Lauf rot (Typprüfung eines Testausdrucks unter Linux), mit `2a5ec90` behoben.
+- **Nicht geprüft:** echter Swarm/Server, Speicher auf dem Server.
+- **Offen (nicht Teil dieser Aufgabe):** `TEMP_D2_MAX_AGE_HOURS=7` bei 6-h-Takt: der neue Lauf erscheint frühestens 7 h 15 min nach der Referenzzeit des alten, `temperature` fällt je Zyklus kurz auf WMS zurück und `dewpoint`/`humidity` antworten so lange `404` (bestand schon vor dem Umzug; Abhilfe: Einstellung auf 8).
+
 ## Stand 6. Dezember 2026: Quellen veraltet (Branch `k6/quellen-veraltet`, Todolino CF05DFA9)
 
 - Ursache D2 (belegt am 6.12. gegen die DWD-Quelle, nicht am Server): `opendata.dwd.de/weather/nwp/icon-d2/grib/...` liefert 404. Die DWD hat ICON-D2 nach `/weather/nwp/v1/m/icon-d2/p/<PARAM>/r/<Lauf>/s/PT0hhH00M.grib2` verlegt: Parameter gross (T_2M), Laeufe alle 3 h, unkomprimiert, aber nur das native Dreiecksgitter (GRIB Gitter 3.101, 542040 Zellen) mit CCSDS-Packung (5.42). `Icon2DIngestor`/`GribDecoder` erwarten bz2, Gitter 3.0 und Packung 5.0. Folge: `temperature_d2`, `dewpoint_d2`, `humidity_d2` seit dem Wegfall ohne Lauf (Betrieb: nur "Ausgefallen"); `temperature` faellt auf WMS zurueck, `dewpoint`/`humidity` haben keinen Fallback.

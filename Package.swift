@@ -26,11 +26,11 @@ let package = Package(
             pkgConfig: "libwebp",
             providers: [.apt(["libwebp-dev"]), .brew(["webp"])]
         ),
-        // libbz2 from the system (ICON-D2 GRIB files are .bz2): libbz2-dev at build time, libbz2-1.0 at run time.
-        // No pkg-config file on Ubuntu; macOS ships bzlib.h and libbz2 in the SDK.
+        // libaec from the system (CCSDS packing of the ICON-D2 GRIB files): libaec-dev at build time, libaec0 at run time.
+        // No pkg-config file; on macOS the shim finds the Homebrew header and RadarCore adds the Homebrew library directory.
         .systemLibrary(
-            name: "CBz2",
-            providers: [.apt(["libbz2-dev"])]
+            name: "CAec",
+            providers: [.apt(["libaec-dev"]), .brew(["libaec"])]
         ),
         // zlib from the system (inflate of the HDF5 chunks of the OPERA composite): zlib1g-dev at build time, zlib1g at run time.
         .systemLibrary(
@@ -40,14 +40,15 @@ let package = Package(
         .target(
             name: "RadarCore",
             dependencies: [
-                "CWebP", "CBz2", "CInflate",
+                "CWebP", "CAec", "CInflate",
                 .product(name: "PNG", package: "swift-png"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "MySQLKit", package: "mysql-kit"),
                 .product(name: "WebAuthn", package: "swift-webauthn"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "ZIPFoundation", package: "ZIPFoundation"),
-            ]
+            ],
+            linkerSettings: [.unsafeFlags(["-L/opt/homebrew/lib"], .when(platforms: [.macOS]))]
         ),
         .executableTarget(
             name: "radar",
@@ -60,7 +61,7 @@ let package = Package(
         .testTarget(
             name: "RadarCoreTests",
             dependencies: [
-                "RadarCore", "radar", .product(name: "PNG", package: "swift-png"),
+                "RadarCore", "radar", "CAec", .product(name: "PNG", package: "swift-png"),
                 .product(name: "XCTVapor", package: "vapor"),
                 .product(name: "X509", package: "swift-certificates"), .product(name: "SwiftASN1", package: "swift-asn1"),
                 .product(name: "ZIPFoundation", package: "ZIPFoundation"),

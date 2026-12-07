@@ -11,7 +11,6 @@ private let d2Now = TimeUtil.fromID("20261108T0800Z")!     // newest run = 06 UT
 private let euNow = TimeUtil.fromID("20261031T1037Z")!     // newest run = 06 UTC (like HistoryAllLayersTests)
 private let d2Run = TimeUtil.fromID("20261108T0600Z")!
 private let euRun = TimeUtil.fromID("20261031T0600Z")!
-private let d2TinyGrid = GribGrid(ni: 5, nj: 4, dLat: 1, dLon: 1)
 
 struct ModelHistoryCase: Sendable, CustomTestStringConvertible {
     let layer: String
@@ -47,7 +46,7 @@ private struct ModelRig {
         let at = now.addingTimeInterval(later)
         if isD2 {
             return LayerIngestor(spec: spec, configProvider: provider, repo: repo, fetch: FakeICON().fetch, owner: "a", sleep: { _ in },
-                                 clock: { at }, d2Grid: d2TinyGrid)
+                                 clock: { at }, d2Target: d2TinyTarget)
         }
         return LayerIngestor(spec: spec, configProvider: provider, repo: repo, fetch: FakeSources(provider()).fetch, owner: "a", sleep: { _ in },
                              clock: { at })
