@@ -26,13 +26,14 @@ func httpFetch(config: Config) -> Fetch {
         var request = HTTPClientRequest(url: url)
         request.headers.add(name: "User-Agent", value: userAgent)
         let response = try await HTTPClient.shared.execute(request, timeout: .seconds(Int64(timeout)))
-        var body = try await response.body.collect(upTo: 8_000_000)
+        var body = try await response.body.collect(upTo: url.hasSuffix(".tar") ? RvRender.maxTarBytes : 8_000_000)
         return body.readBytes(length: body.readableBytes) ?? []
     }
 }
 
 func runIngestLoop(config: Config, provider: ConfigProvider, stats: any StatsSink, repo: any Repo, heartbeat: Heartbeat, activity: ActivityFlag, logger: Logger) async {
-    let ingestor = Ingestor(configProvider: provider, repo: repo, fetch: httpFetch(config: config), owner: replicaID(), stats: stats)
+    let ingestor = Ingestor(configProvider: provider, repo: repo, fetch: httpFetch(config: config), owner: replicaID(), stats: stats,
+                            log: { logger.warning("\($0)") })
     var failures = 0
     while !Task.isCancelled {
         heartbeat.beat()

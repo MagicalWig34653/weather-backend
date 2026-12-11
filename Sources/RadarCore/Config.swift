@@ -107,6 +107,8 @@ public struct Config: Sendable {
     public var leaseSeconds = 150
     public var maxRunAttempts = 2
     public var wmsURL = "https://maps.dwd.de/geoserver/ows"
+    /// Raw RV composites, used when the WMS fails or is too slow.
+    public var rvURL = RvRender.defaultBaseURL
     public var width = 1024
     public var retentionRuns = 16
     /// How much past is kept, backfilled and served for ALL maps (`HISTORY_HOURS`: 48 or 72, decision 19 Nov 2026): the radar analysis

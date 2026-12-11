@@ -95,6 +95,13 @@ public struct OperaLookup: Sendable {
     /// - Parameters:
     ///   - xscale/yscale: metres per source cell; the origin is the top left corner (row 0 = north).
     public init(laea: LAEA, sourceWidth: Int, sourceHeight: Int, xscale: Double, yscale: Double, bbox: [Double], width: Int) {
+        self.init(forward: laea.forward, sourceWidth: sourceWidth, sourceHeight: sourceHeight, xscale: xscale, yscale: yscale,
+                  bbox: bbox, width: width)
+    }
+
+    /// Any source projection: `forward` gives the projected metres of a WGS84 position (also used for the German RV grid).
+    init(forward: (_ lat: Double, _ lon: Double) -> (x: Double, y: Double), sourceWidth: Int, sourceHeight: Int,
+         xscale: Double, yscale: Double, bbox: [Double], width: Int) {
         let height = RadarConstants.imageHeight(width: width, bbox: bbox)
         self.width = width; self.height = height; self.sourceWidth = sourceWidth; self.sourceHeight = sourceHeight
         var index = [Int32](repeating: -1, count: width * height)
@@ -109,7 +116,7 @@ public struct OperaLookup: Sendable {
             for x in 0..<width {
                 let mx = bbox[0] + (Double(x) + 0.5) / Double(width) * (bbox[2] - bbox[0])
                 let lon = mx / 6378137.0 * 180 / .pi
-                let p = laea.forward(lat: lat, lon: lon)
+                let p = forward(lat, lon)
                 let col = Int((p.x / xscale).rounded(.down)), row = Int((-p.y / yscale).rounded(.down))
                 guard col >= 0, col < sourceWidth, row >= 0, row < sourceHeight else { continue }
                 index[y * width + x] = Int32(row * sourceWidth + col)

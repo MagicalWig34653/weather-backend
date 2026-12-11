@@ -118,3 +118,31 @@ struct RvFallbackTests {
         #expect(try await !repo.isPublished(runID: TimeUtil.toID(run0)))
     }
 }
+
+@Suite("RV rendering")
+struct RvRenderTests {
+    /// The corner coordinates the DWD file states for its own grid must land on the grid corners (to within a few metres).
+    @Test(arguments: [
+        (55.862087108249824, 1.463301510256666, 0.0, 0.0), (55.845438563255755, 18.73161645466747, 1_100_000.0, 0.0),
+        (45.696425377390064, 3.5669946350078914, 0.0, -1_200_000.0), (45.68460578137082, 16.580869348598274, 1_100_000.0, -1_200_000.0),
+    ])
+    func polarStereographicHitsTheStatedCorners(lat: Double, lon: Double, x: Double, y: Double) throws {
+        let p = try PolarStereo.parse(rvProjdef, cell: 1000).forward(lat: lat, lon: lon)
+        #expect(abs(p.x - x) < 5 && abs(p.y - y) < 5, "\(p)")
+    }
+
+    /// Class bounds of the DWD style (mm per 5 minutes); the push evaluation reads exactly these colours back.
+    @Test func coloursFollowTheDwdStyle() {
+        func rgba(_ v: Float) -> [UInt8] { let c = RvRender.color(v); return [c.0, c.1, c.2, c.3] }
+        #expect(rgba(.nan) == [126, 126, 126, 77])
+        #expect(rgba(-.infinity) == [255, 255, 255, 0])
+        #expect(rgba(0.007) == [255, 255, 255, 0])
+        #expect(rgba(0.008) == [0x33, 0xFF, 0xFF, 255])
+        #expect(rgba(0.017) == [0x1A, 0xCC, 0x9A, 255])
+        #expect(rgba(30) == [0x00, 0x00, 0xFE, 255])
+        // every class maps back to its own push intensity class (1 to 15)
+        for (i, c) in RvRender.classes.enumerated() {
+            #expect(PushIntensity.classify(r: c.rgb.0, g: c.rgb.1, b: c.rgb.2, a: 255) == i + 1)
+        }
+    }
+}
