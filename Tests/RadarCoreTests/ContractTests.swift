@@ -141,7 +141,7 @@ struct ContractTests {
         let dead = FakeDwd(cfg, failAll: true)
         let (ing2, _) = ingestor(repo, owner: "b", fetch: dead.fetch)
         await #expect(throws: RunUnavailable.self) { _ = try await ing2.process(run: run0.addingTimeInterval(300)) }
-        #expect(dead.callCount == Ingestor.probeBackoffSeconds.count + 1)
+        #expect(dead.callCount == Ingestor.probeBackoffSeconds.count + 2)  // the probes, then one try for the RV raw data
         #expect(try await repo.latestPublished()?.runID == "20261030T1105Z")  // previous publication untouched
     }
 

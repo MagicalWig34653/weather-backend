@@ -2,6 +2,13 @@
 
 Stand: 1. November 2026. Identität: ShowerNow / `de.linolaske.showernow`, Team `J2DU2P47XW` (endgültig). App-/TestFlight-Stand: [Apple-Arbeitsstatus](https://github.com/MagicalWig34653/weather-apple/blob/main/docs/status.md). Die Abschnitte ab „Auftrag und Freigabe“ sind chronologische Checkpoints (älter = weiter oben); dieser Kopf gilt zuerst.
 
+## Stand 11. Dezember 2026: Radar Deutschland aus DWD-Rohdaten, wenn die WMS ausfällt (Branch `fix/radar-de-opendata-e56dd201`, Todolino E56DD201)
+
+- **Anlass:** WMS-Totalausfall ab 17:07 (Berlin), Radar stand still. **Umgesetzt:** `RvRender.swift` + zweiter Weg im `Ingestor` (Entscheidung und Technik: `docs/decisions.md`, 11.12.). Nicht deployt.
+- **Geprüft (ausgeführt):** Test zuerst rot (`f1bf101`: beide Ersatzweg-Tests scheitern mit `slot … failed`), dann grün (`63c88b5`); Lagetest gegen die Eckkoordinaten der echten Datei fand einen Versatz von einer halben Zelle (behoben). Vertragstest `xmlError…` zählt den zusätzlichen Rohdaten-Abruf mit.
+- **Echter Durchlauf (11.12., Image `linux/arm64` aus dem Branch, Wegwerf-MariaDB, WMS auf tote Adresse, echte Rohdaten von opendata.dwd.de):** Lauf `1715Z` geclaimt 3:29 min nach Nominalzeit, nach 123 s veröffentlicht (120 s WMS-Frist + etwa 3 s Rohdaten), Alter 5:32 min; 25 Slots je 30 bis 32 KB, 1024 x 1311 WebP. Speicherspitze des ganzen Dienstes (cgroup `memory.peak`, mit Backfill-Schleife und Seitencache) 62 MiB. Vergleich gegen echte WMS-Bilder desselben Laufs (Slots 0, 6, 12): 99,97 % der Pixel gleich, 400 bis 455 Pixel je Bild (0,4 % der nassen) liegen in der Nachbarklasse (Randwerte), die Umrandung der WMS fehlt bewusst. Seitenvergleich: Bild an der Karte.
+- **Nicht geprüft:** amd64-Image, Swarm/Server, Verhalten bei starkem Regen (größeres Tar, Grenze 40 MB), Lauf direkt nach WMS-Rückkehr über mehrere Zyklen. **Nächste Schritte:** Deploy durch Lino (`deploy/swarm/update.sh`), danach `ingest_dur`/`radar:ok` und Logzeile „using the RV raw data“ beobachten.
+
 ## Stand 7. Dezember 2026: ICON-D2-Decoder für das neue DWD-Layout (Branch `k7/d2-decoder`, Todolino BF92330C)
 
 - **Umgesetzt:** `GribDecoder` liest Gitter 3.101 mit CCSDS (5.42, libaec); `IconGrid.swift` bildet die Zellen über `CLAT`/`CLON` auf das bisherige 0,02°-Raster ab; neue URLs/Listings in `Icon2DIngestor`. bz2 und der regular-lat-lon-Weg sind entfernt. `libaec` in Dockerfile, CI und README; CI baut auf PRs das Image für amd64 und arm64 ohne Push. Entscheidung: `docs/decisions.md` (7.12.).
