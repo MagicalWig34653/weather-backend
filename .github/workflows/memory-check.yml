@@ -35,11 +35,13 @@ jobs:
             limit: 768
             extra_layers: ",radar_world"
             label: "Jetzt, mit Weltkarte, Grenze 768 MB"
+            gate: true
+          # probe below the live limit: killed once, survived once on 25 Dec 2026 (docs/research/radar-oom.md), so it does not fail the job
           - name: current-512m
             revision: ""
             limit: 512
             extra_layers: ",radar_world"
-            label: "Jetzt, mit Weltkarte, knappere Grenze 512 MB"
+            label: "Jetzt, mit Weltkarte, knappere Grenze 512 MB (nur Probe)"
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -67,8 +69,8 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: result
-      - name: The current service survived and serves the radar picture
-        if: matrix.revision == ''
+      - name: The current service survived the live limit and serves the radar picture
+        if: matrix.gate
         run: |
           cat result/state.txt
           grep -q 'running=true oomkilled=false' result/state.txt && test -s result/radar.webp

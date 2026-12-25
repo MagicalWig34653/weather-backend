@@ -54,7 +54,17 @@ Anlass: Karte 1C8908FB; seit dem Fix kamen `radar_world`, der neue ICON-D2-Dekod
 | `main` 7b9e48b mit `radar_world` | 768 MB | 468 MB | kein OOM, Radarbild abrufbar |
 | `main` 7b9e48b mit `radar_world` | 512 MB | 475 MB | kein OOM, Radarbild abrufbar |
 
-Lauf: [Actions 51713230638](https://github.com/MagicalWig34653/weather-backend/actions/runs/51713230638) (Artefakte mit Messreihe, Log und Radarbild).
+Zweiter Durchgang mit demselben Dienststand:
 
-- **Grenzen:** Die erfundenen Bilder sind klein, der Slot-Cache erreichte nur etwa 30 MB (Deckel 192 MB bzw. 64 MB). Der Live-OOM ist in diesem Kurzlauf auch mit dem alten Stand nicht nachgestellt. Rechnung für 768 MB mit vollem Cache: 468 + (192 - 26) = etwa 635 MB (nicht gemessen).
+| Lauf | Grenze | Spitze | Ergebnis |
+| --- | --- | --- | --- |
+| Stand 230be1a | 768 MB | 613 MB | kein OOM |
+| `main` mit `radar_world` | 768 MB | 552 MB | kein OOM |
+| `main` mit `radar_world` | 512 MB | über der Grenze (letzter Messwert 506 MB) | **OOM-Kill nach etwa 4 Minuten** |
+
+**Folgerung:** 768 MB (Live-Grenze) hielten in beiden Durchgängen, 512 MB reichen nicht sicher, auch mit dem auf 64 MB gekappten Cache. Die Spitze schwankt je nach Überlappung um etwa 80 MB; die Reserve von 384 MB in `MemoryBudget` ist für 512 MB zu klein gerechnet. Welche Puffer die Spitze bilden, ist nicht untersucht. Der 512-MB-Lauf bleibt als Probe in der Prüfung, ohne sie scheitern zu lassen.
+
+Zweiter Durchgang: [Actions 51758139049](https://github.com/MagicalWig34653/weather-backend/actions/runs/51758139049). Erster Durchgang: [Actions 51713230638](https://github.com/MagicalWig34653/weather-backend/actions/runs/51713230638) (Artefakte mit Messreihe, Log und Radarbild).
+
+- **Grenzen:** Die erfundenen Bilder sind klein, der Slot-Cache erreichte nur etwa 30 MB (Deckel 192 MB bzw. 64 MB). Der Live-OOM ist in diesem Kurzlauf auch mit dem alten Stand nicht nachgestellt. Rechnung für 768 MB mit vollem Cache: 552 + (192 - 40) = etwa 700 MB (nicht gemessen), also wenig Reserve.
 - **Nicht geprüft:** ICON-D2 aus GRIB und RV-Rückfall (Adressen nicht umstellbar), Push und Warnungen (aus), mehrere Replikate, arm64 unter Limit, Dauerlauf, Server.
