@@ -43,3 +43,28 @@ Methode: `Tests/RadarCoreTests/MemoryProbeTests.swift`, ein Szenario je Prozess 
 - **Sofort (Notmaßnahme, ohne Fix):** `CACHE_MAX_MB=128` (Neustart nötig) und Limit 1G. Rechnung: Cache 134 MB real + ungebremste Ingest-Spitze bis 520 MB + Basis (geschätzt 60 bis 100 MB) = etwa 720 bis 760 MB. Bei 768M bleibt das zu knapp; alternativ `radar_eu` aus `LAYERS` nehmen (spart etwa 190 MB Spitze) bis der Fix live ist.
 - **Mit Fix:** Limit 768M reicht rechnerisch (Cache auf 192 MB gekappt = 200 MB real + 300 MB Ingest + Basis = etwa 560 bis 600 MB). Soll der Cache 512 MB halten: Limit mindestens 2 x 512 + 384 = 1,4G, also 1536M. Reservierung (`reservations.memory`) etwa 512M.
 - **Eigener Ingest-Knoten (16-GB-Node):** heute nicht per Einstellung möglich. `radar-pinned` erbt Umgebung und Limit von `radar` (`deploy/swarm/stack.yaml` 196-208, gleiche Variable `RADAR_MEMORY_LIMIT`), und jedes Replikat bewirbt sich um alle Leases. Nötig wäre ein Code- und Stack-Schalter (z. B. Ingest nur in `radar-pinned`, eigenes Limit `PINNED_MEMORY_LIMIT`); Architekturentscheidung, offen.
+
+## Nachprüfung (25. Dezember 2026)
+
+Anlass: Karte 1C8908FB; seit dem Fix kamen `radar_world`, der neue ICON-D2-Dekoder und der RV-Rückfall dazu. Aufbau: `.github/workflows/memory-check.yml` mit `tools/memory-check/` (GitHub Actions, linux/amd64, `--memory` ohne Swap, 2 CPUs, `CACHE_MAX_MB=512`, ein Replikat mit allen Leases, Live-`LAYERS`, erfundene Daten in echten Rastergrößen, Client-Abrufe aller Slots; je 10 Minuten).
+
+| Lauf | Grenze | Spitze (`memory.peak`) | Ergebnis |
+| --- | --- | --- | --- |
+| Stand 230be1a (vor dem Fix, ohne `radar_world`) | 768 MB | 664 MB (Messwerte nur bis Minute 3) | kein OOM |
+| `main` 7b9e48b mit `radar_world` | 768 MB | 468 MB | kein OOM, Radarbild abrufbar |
+| `main` 7b9e48b mit `radar_world` | 512 MB | 475 MB | kein OOM, Radarbild abrufbar |
+
+Zweiter Durchgang mit demselben Dienststand:
+
+| Lauf | Grenze | Spitze | Ergebnis |
+| --- | --- | --- | --- |
+| Stand 230be1a | 768 MB | 613 MB | kein OOM |
+| `main` mit `radar_world` | 768 MB | 552 MB | kein OOM |
+| `main` mit `radar_world` | 512 MB | über der Grenze (letzter Messwert 506 MB) | **OOM-Kill nach etwa 4 Minuten** |
+
+**Folgerung:** 768 MB (Live-Grenze) hielten in beiden Durchgängen, 512 MB reichen nicht sicher, auch mit dem auf 64 MB gekappten Cache. Die Spitze schwankt je nach Überlappung um etwa 80 MB; die Reserve von 384 MB in `MemoryBudget` ist für 512 MB zu klein gerechnet. Welche Puffer die Spitze bilden, ist nicht untersucht. Der 512-MB-Lauf bleibt als Probe in der Prüfung, ohne sie scheitern zu lassen.
+
+Zweiter Durchgang: [Actions 51758139049](https://github.com/MagicalWig34653/weather-backend/actions/runs/51758139049). Erster Durchgang: [Actions 51713230638](https://github.com/MagicalWig34653/weather-backend/actions/runs/51713230638) (Artefakte mit Messreihe, Log und Radarbild).
+
+- **Grenzen:** Die erfundenen Bilder sind klein, der Slot-Cache erreichte nur etwa 30 MB (Deckel 192 MB bzw. 64 MB). Der Live-OOM ist in diesem Kurzlauf auch mit dem alten Stand nicht nachgestellt. Rechnung für 768 MB mit vollem Cache: 552 + (192 - 40) = etwa 700 MB (nicht gemessen), also wenig Reserve.
+- **Nicht geprüft:** ICON-D2 aus GRIB und RV-Rückfall (Adressen nicht umstellbar), Push und Warnungen (aus), mehrere Replikate, arm64 unter Limit, Dauerlauf, Server.
