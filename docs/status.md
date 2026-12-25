@@ -2,9 +2,9 @@
 
 Stand: 1. November 2026. Identität: ShowerNow / `de.linolaske.showernow`, Team `J2DU2P47XW` (endgültig). App-/TestFlight-Stand: [Apple-Arbeitsstatus](https://github.com/MagicalWig34653/weather-apple/blob/main/docs/status.md). Die Abschnitte ab „Auftrag und Freigabe“ sind chronologische Checkpoints (älter = weiter oben); dieser Kopf gilt zuerst.
 
-## Radar-OOM: Nachprüfung (25. Dezember 2026, PR #11)
+## Radar-OOM: Nachprüfung (25. Dezember 2026, PR #11; Zahlen nachgetragen nach der Abnahme)
 
-Fix aus PR #3 ist in `main`; kein Code am Dienst geändert. Neu: Speicherprüfung `memory-check` in GitHub Actions; `main` blieb bei 768 MB (Live-Grenze) in zwei Durchgängen ohne OOM und lieferte das Radarbild, bei 512 MB wurde er in einem von zwei Durchgängen wegen Speichermangel beendet ([research/radar-oom.md](research/radar-oom.md), samt Grenzen). **Offen (Nutzer):** Deploy und Beobachtung am Server, Grenze nicht unter 768 MB; ob 512 MB unterstützt werden soll.
+Fix aus PR #3 ist in `main`; kein Code am Dienst geändert. Neu: Speicherprüfung `memory-check` in GitHub Actions; `main` blieb bei 768 MB (Live-Grenze) in drei Durchgängen ohne OOM und lieferte das Radarbild, bei 512 MB wurde er in zwei von drei Durchgängen wegen Speichermangel beendet ([research/radar-oom.md](research/radar-oom.md), samt Grenzen). **Offen (Nutzer):** Deploy und Beobachtung am Server, Grenze nicht unter 768 MB; ob 512 MB unterstützt werden soll.
 
 ## Stand 11. Dezember 2026: Radar Deutschland aus DWD-Rohdaten, wenn die WMS ausfällt (Branch `fix/radar-de-opendata-e56dd201`, Todolino E56DD201)
 
