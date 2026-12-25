@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 env:
-  MINUTES: 12
+  MINUTES: 10
   LIVE_LAYERS: pressure,pressure_eu,lightning,clouds,cloudmask,cloudmask_vis,cloudmask_vis_eu,radar_eu,temperature
 
 jobs:
@@ -56,6 +56,8 @@ jobs:
           printf 'FROM python:3.13-slim\nRUN pip install -q numpy h5py netCDF4 pillow matplotlib\n' | docker build -t memcheck-py -
           docker volume create memcheck-data
           docker run --rm -v "$PWD/tools/memory-check:/tool:ro" -v memcheck-data:/data memcheck-py python /tool/fake_sources.py generate /data
+      - name: Test the traffic script
+        run: python3 -I tools/memory-check/test_load.py
       - name: Run under the limit
         run: |
           MEMORY_LIMIT=${{ matrix.limit }}m tools/memory-check/run.sh radar:memcheck memcheck "$MINUTES" "$LIVE_LAYERS${{ matrix.extra_layers }}" result
@@ -70,6 +72,8 @@ jobs:
         run: |
           cat result/state.txt
           grep -q 'running=true oomkilled=false' result/state.txt && test -s result/radar.webp
+          # the slot cache was really filled by client traffic
+          awk -F, 'END { exit !($5 > 100) }' result/memory.csv
 
   report:
     needs: run

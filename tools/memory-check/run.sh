@@ -37,22 +37,22 @@ docker run --rm --network "$net" "${env[@]}" "$image" migrate --yes >"$out/migra
 docker run -d --name "$name" --network "$net" --memory "$limit" --memory-swap "$limit" --cpus 2 "${env[@]}" "$image" serve >/dev/null
 docker cp "$here/load.py" "$name-fake:/load.py"
 
-echo "seconds,current_mb,anon_mb,peak_mb,slots_served,cache_mb" >"$out/memory.csv"
+echo "seconds,current_mb,anon_mb,peak_mb,slots_served,served_mb" >"$out/memory.csv"
 start=$(date +%s)
-served=0
+served=0 megabytes=0
 while :; do
   now=$(($(date +%s) - start))
   [ "$now" -ge $((minutes * 60)) ] && break
   [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || break
   # one pass of client traffic (fills the slot cache like real clients), then one memory sample
-  read -r served cache < <(docker exec "$name-fake" python /load.py "http://$name:8080" "$layers" 2>/dev/null || echo "$served 0")
+  read -r served megabytes < <(docker exec "$name-fake" python /load.py "http://$name:8080" "$layers" 2>>"$out/load.log" || echo "$served 0")
   sample=$(docker exec "$name" sh -c 'c=/sys/fs/cgroup; echo $(cat $c/memory.current) $(awk "/^anon /{print \$2}" $c/memory.stat) $(cat $c/memory.peak)' 2>/dev/null) || break
-  echo "$sample" | awk -v t="$now" -v s="$served" -v m="$cache" '{printf "%d,%.0f,%.0f,%.0f,%d,%.0f\n", t, $1/1048576, $2/1048576, $3/1048576, s, m}' >>"$out/memory.csv"
+  echo "$sample" | awk -v t="$now" -v s="$served" -v m="$megabytes" '{printf "%d,%.0f,%.0f,%.0f,%d,%.0f\n", t, $1/1048576, $2/1048576, $3/1048576, s, m}' >>"$out/memory.csv"
   sleep 5
 done
 
 docker inspect -f 'running={{.State.Running}} oomkilled={{.State.OOMKilled}} exit={{.State.ExitCode}}' "$name" | tee "$out/state.txt"
 docker logs "$name" >"$out/radar.log" 2>&1 || true
 # proof that the radar picture is still served: the newest stored radar slot
-docker exec "$name-fake" python /load.py "http://$name:8080" "$layers" /tmp/radar.webp >/dev/null 2>&1 && docker cp "$name-fake:/tmp/radar.webp" "$out/radar.webp" || echo "no radar picture" | tee -a "$out/state.txt"
+docker exec "$name-fake" python /load.py "http://$name:8080" "$layers" /tmp/radar.webp >>"$out/load.log" 2>&1 && docker cp "$name-fake:/tmp/radar.webp" "$out/radar.webp" || echo "no radar picture" | tee -a "$out/state.txt"
 tail -1 "$out/memory.csv"

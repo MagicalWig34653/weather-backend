@@ -5,7 +5,7 @@ Prints "<slots served> <MB served>"; with a picture file it saves the newest rad
 import json
 import sys
 import urllib.request
-from urllib.parse import urlparse
+from urllib.parse import urljoin
 
 base, layers = sys.argv[1], sys.argv[2].split(",")
 
@@ -15,23 +15,23 @@ def get(path):
         return response.read()
 
 
-def links(node):
-    """Every slot path (*.webp) anywhere in a manifest."""
+def links(node, manifest):
+    """Every slot path (*.webp) anywhere in a manifest; the paths are relative to the manifest."""
     if isinstance(node, dict):
         for value in node.values():
-            yield from links(value)
+            yield from links(value, manifest)
     elif isinstance(node, list):
         for value in node:
-            yield from links(value)
+            yield from links(value, manifest)
     elif isinstance(node, str) and node.endswith(".webp"):
-        yield urlparse(node).path
+        yield urljoin(manifest, node)
 
 
 manifests = ["/v1/radar/latest.json", "/v1/radar/history.json"] + [f"/v1/layers/{layer}/latest.json" for layer in layers]
 served, size = 0, 0
 for manifest in manifests:
     try:
-        paths = list(links(json.loads(get(manifest))))
+        paths = list(links(json.loads(get(manifest)), manifest))
     except OSError:
         continue
     for path in paths:
@@ -41,7 +41,7 @@ for manifest in manifests:
         except OSError:
             pass
 if len(sys.argv) > 3:
-    newest = list(links(json.loads(get("/v1/radar/latest.json"))))[0]
+    newest = next(links(json.loads(get("/v1/radar/latest.json")), "/v1/radar/latest.json"))
     with open(sys.argv[3], "wb") as picture:
         picture.write(get(newest))
 print(served, size // 1_048_576)
