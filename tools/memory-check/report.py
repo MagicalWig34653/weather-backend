@@ -25,7 +25,11 @@ for (left, right), run in zip(axes, runs):
     left.axhline(limit, color="red", linestyle="--", label=f"Grenze {limit} MB")
     peak = max((float(r["peak_mb"]) for r in rows), default=0)
     verdict = "ABGESTÜRZT (Speicher voll)" if dead else f"läuft, Höchstwert {peak:.0f} MB"
-    left.set_title(f"{(run / 'label.txt').read_text().strip()}: {verdict}", color="red" if dead else "green", fontsize=11)
+    before = run.name == "before-fix"
+    if seconds and seconds[-1] < 8:  # the sampling stopped early: say so instead of letting the short axis pass as a full run
+        verdict += f" (nur {seconds[-1]:.0f} Minuten gemessen)"
+    left.set_title(f"{(run / 'label.txt').read_text().strip()}: {verdict}", color="red" if dead else "black" if before else "green",
+                   fontsize=11)
     left.set_ylim(0, limit * 1.15)
     left.set_xlabel("Minuten")
     left.set_ylabel("MB")
@@ -36,6 +40,8 @@ for (left, right), run in zip(axes, runs):
         right.set_title("Radarbild vom Dienst (erfundene Daten)", fontsize=9)
     else:
         right.text(0.5, 0.5, "kein Radarbild\nabrufbar", ha="center", va="center", color="red")
-figure.suptitle("Hier prüfen: Bleibt der Radar-Dienst unter der Speichergrenze und liefert er weiter ein Bild?", fontsize=12)
+figure.suptitle("Hier prüfen: Bleibt der Radar-Dienst unter der Speichergrenze und liefert er weiter ein Bild?\n"
+                "Kurzer Test mit erfundenen Daten: Der Zwischenspeicher füllt sich nur wenig; der Absturz vom 18.11. "
+                "tritt darin auch beim alten Stand nicht auf.", fontsize=11)
 figure.tight_layout()
 figure.savefig(sys.argv[2], dpi=110)
