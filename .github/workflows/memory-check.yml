@@ -36,7 +36,7 @@ jobs:
             extra_layers: ",radar_world"
             label: "Jetzt, mit Weltkarte, Grenze 768 MB"
             gate: true
-          # probe below the live limit: killed once, survived once on 25 Dec 2026 (docs/research/radar-oom.md), so it does not fail the job
+          # probe below the live limit: OOM-killed in two of three runs on 25 Dec 2026 (docs/research/radar-oom.md), so it does not fail the job
           - name: current-512m
             revision: ""
             limit: 512

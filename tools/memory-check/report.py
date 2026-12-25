@@ -20,7 +20,7 @@ for (left, right), run in zip(axes, runs):
     limit = int((run / "limit.txt").read_text())
     dead = "oomkilled=true" in state or "running=false" in state
     seconds = [int(r["seconds"]) / 60 for r in rows]
-    left.plot(seconds, [float(r["current_mb"]) for r in rows], label="belegter Speicher")
+    left.plot(seconds, [float(r["current_mb"]) for r in rows], label="belegter Speicher (Punkte = Messungen)", marker=".")
     left.plot(seconds, [float(r["peak_mb"]) for r in rows], linestyle=":", label="Höchstwert")
     left.axhline(limit, color="red", linestyle="--", label=f"Grenze {limit} MB")
     peak = max((float(r["peak_mb"]) for r in rows), default=0)
