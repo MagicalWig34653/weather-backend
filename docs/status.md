@@ -4,7 +4,7 @@ Stand: 1. November 2026. Identität: ShowerNow / `de.linolaske.showernow`, Team 
 
 ## Radar-OOM: Nachprüfung (25. Dezember 2026, PR #11; Zahlen nachgetragen nach der Abnahme)
 
-Fix aus PR #3 ist in `main`; kein Code am Dienst geändert. Neu: Speicherprüfung `memory-check` in GitHub Actions; `main` blieb bei 768 MB (Live-Grenze) in drei Durchgängen ohne OOM und lieferte das Radarbild, bei 512 MB wurde er in zwei von drei Durchgängen wegen Speichermangel beendet ([research/radar-oom.md](research/radar-oom.md), samt Grenzen). **Offen (Nutzer):** Deploy und Beobachtung am Server, Grenze nicht unter 768 MB; ob 512 MB unterstützt werden soll.
+Fix aus PR #3 ist in `main`; kein Code am Dienst geändert. Neu: Speicherprüfung `memory-check` in GitHub Actions; `main` blieb bei 768 MB (Live-Grenze) in vier Durchgängen ohne OOM und lieferte das Radarbild, bei 512 MB wurde er in zwei von vier Durchgängen wegen Speichermangel beendet ([research/radar-oom.md](research/radar-oom.md), samt Grenzen). **Offen (Nutzer):** Deploy und Beobachtung am Server, Grenze nicht unter 768 MB; ob 512 MB unterstützt werden soll.
 
 ## Stand 11. Dezember 2026: Radar Deutschland aus DWD-Rohdaten, wenn die WMS ausfällt (Branch `fix/radar-de-opendata-e56dd201`, Todolino E56DD201)
 

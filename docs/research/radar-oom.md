@@ -48,17 +48,17 @@ Methode: `Tests/RadarCoreTests/MemoryProbeTests.swift`, ein Szenario je Prozess 
 
 Anlass: Karte 1C8908FB; seit dem Fix kamen `radar_world`, der neue ICON-D2-Dekoder und der RV-Rückfall dazu. Aufbau: `.github/workflows/memory-check.yml` mit `tools/memory-check/` (GitHub Actions, linux/amd64, `--memory` ohne Swap, 2 CPUs, `CACHE_MAX_MB=512`, ein Replikat mit allen Leases, Live-`LAYERS`, erfundene Daten in echten Rastergrößen, Client-Abrufe aller Slots; je 10 Minuten).
 
-Drei Durchgänge mit demselben Dienststand, Spitze je Durchgang (`memory.peak`):
+Vier Durchgänge mit demselben Dienststand, Spitze je Durchgang (`memory.peak`):
 
-| Lauf | Grenze | 1. | 2. | 3. | Ergebnis |
-| --- | --- | --- | --- | --- | --- |
-| Stand 230be1a (vor dem Fix, ohne `radar_world`) | 768 MB | 664 MB | 613 MB | 695 MB | kein OOM (Messreihen lückenhaft) |
-| `main` mit `radar_world` | 768 MB | 468 MB | 552 MB | 492 MB | kein OOM in drei von drei, Radarbild abrufbar |
-| `main` mit `radar_world` | 512 MB | 475 MB | OOM (letzter Messwert 506 MB) | OOM (letzter Messwert 495 MB) | **OOM-Kill in zwei von drei** |
+| Lauf | Grenze | 1. | 2. | 3. | 4. | Ergebnis |
+| --- | --- | --- | --- | --- | --- | --- |
+| Stand 230be1a (vor dem Fix, ohne `radar_world`) | 768 MB | 664 MB | 613 MB | 695 MB | 641 MB | kein OOM (Messreihen lückenhaft) |
+| `main` mit `radar_world` | 768 MB | 468 MB | 552 MB | 492 MB | 543 MB | kein OOM in vier von vier, Radarbild abrufbar |
+| `main` mit `radar_world` | 512 MB | 475 MB | OOM (letzter Messwert 506 MB) | OOM (letzter Messwert 495 MB) | 496 MB | **OOM-Kill in zwei von vier** |
 
-**Folgerung:** 768 MB (Live-Grenze) hielten in allen drei Durchgängen, 512 MB reichen nicht, auch mit dem auf 64 MB gekappten Cache. Die Spitze bei 768 MB schwankt um 84 MB; die Reserve von 384 MB in `MemoryBudget` ist für 512 MB zu klein gerechnet. Welche Puffer die Spitze bilden, ist nicht untersucht. Der 512-MB-Lauf bleibt als Probe in der Prüfung, ohne sie scheitern zu lassen (ein grüner Job sagt über 512 MB also nichts).
+**Folgerung:** 768 MB (Live-Grenze) hielten in allen vier Durchgängen, 512 MB reichen nicht, auch mit dem auf 64 MB gekappten Cache. Die Spitze bei 768 MB schwankt um 84 MB (468 bis 552 MB); die Reserve von 384 MB in `MemoryBudget` ist für 512 MB zu klein gerechnet. Welche Puffer die Spitze bilden, ist nicht untersucht. Der 512-MB-Lauf bleibt als Probe in der Prüfung, ohne sie scheitern zu lassen (ein grüner Job sagt über 512 MB also nichts).
 
-Läufe (Artefakte mit Messreihe, Log und Radarbild): [1.](https://github.com/MagicalWig34653/weather-backend/actions/runs/51713230638), [2.](https://github.com/MagicalWig34653/weather-backend/actions/runs/51758139049), [3.](https://github.com/MagicalWig34653/weather-backend/actions/runs/51761117338)
+Läufe (Artefakte mit Messreihe, Log und Radarbild): [1.](https://github.com/MagicalWig34653/weather-backend/actions/runs/51713230638), [2.](https://github.com/MagicalWig34653/weather-backend/actions/runs/51758139049), [3.](https://github.com/MagicalWig34653/weather-backend/actions/runs/51761117338), [4.](https://github.com/MagicalWig34653/weather-backend/actions/runs/51770159366)
 
 - **Grenzen:** Die erfundenen Bilder sind klein, der Slot-Cache erreichte nur etwa 30 MB (Deckel 192 MB bzw. 64 MB). Der Live-OOM ist in diesem Kurzlauf auch mit dem alten Stand nicht nachgestellt. Rechnung für 768 MB mit vollem Cache: 552 + (192 - 40) = etwa 700 MB (nicht gemessen), also wenig Reserve.
 - **Nicht geprüft:** ICON-D2 aus GRIB und RV-Rückfall (Adressen nicht umstellbar), Push und Warnungen (aus), mehrere Replikate, arm64 unter Limit, Dauerlauf, Server.
